@@ -1,10 +1,10 @@
 {
-  "version": "1.0.2",
+  "version": "1.0.3",
   "files": [
     {
       "source": "index.html",
       "target": "tank-game.html",
-      "sha256": "43bcc23d0c8f83c75ed89bf3a34a0e2ad72c4766c7862749d1d596bc3ee234ad"
+      "sha256": "e20dfaab0f815e251194a2406dffa608719958f87dc91bb6f45d291a49e61960"
     },
     {
       "source": "tank-camo.png",
