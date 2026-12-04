@@ -12,7 +12,7 @@
 
 ## Запуск на компьютере
 
-Скачайте архив лаунчера из раздела [Releases](https://github.com/kastokoss/TankGame/releases/latest), распакуйте всю папку и запустите `TankArenaLauncher.cmd`. Лаунчер проверяет и загружает обновления игры с GitHub перед запуском.
+Скачайте архив лаунчера из раздела [Releases](https://github.com/kastokoss/TankGame/releases/latest), распакуйте всю папку и запустите `TankArenaLauncher.exe`. Лаунчер проверяет и загружает обновления игры с GitHub перед запуском.
 
 Если нужен только браузерный вариант, скачайте `index.html` и `tank-camo.png` в одну папку и откройте `index.html`. Текстура должна лежать рядом с HTML-файлом.
 
