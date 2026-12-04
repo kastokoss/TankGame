@@ -120,8 +120,7 @@ internal sealed class LauncherForm : Form
         var stageDir = Path.Combine(gameRoot, ".tankarena-update-staging");
         try
         {
-            githubToken = await GetGitHubTokenAsync();
-            using var manifestResponse = await Http.SendAsync(CreateApiRequest("launcher/manifest.json"));
+            using var manifestResponse = await SendApiRequestAsync("launcher/manifest.json");
             manifestResponse.EnsureSuccessStatusCode();
             var manifestJson = await manifestResponse.Content.ReadAsStringAsync();
             var manifest = JsonSerializer.Deserialize<UpdateManifest>(manifestJson);
@@ -198,10 +197,34 @@ internal sealed class LauncherForm : Form
         var encoded = string.Join('/', source.Split('/').Select(Uri.EscapeDataString));
         var uri = $"{ApiBase}/{encoded}?ref=main";
         var request = new HttpRequestMessage(HttpMethod.Get, uri);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", githubToken);
+        if (!string.IsNullOrWhiteSpace(githubToken))
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", githubToken);
         request.Headers.Accept.ParseAdd("application/vnd.github.raw+json");
         request.Headers.Add("X-GitHub-Api-Version", "2022-11-28");
         return request;
+    }
+
+    private async Task<HttpResponseMessage> SendApiRequestAsync(
+        string source,
+        HttpCompletionOption completionOption = HttpCompletionOption.ResponseContentRead)
+    {
+        var response = await Http.SendAsync(CreateApiRequest(source), completionOption);
+        if (response.IsSuccessStatusCode || !string.IsNullOrWhiteSpace(githubToken) ||
+            response.StatusCode is not (System.Net.HttpStatusCode.NotFound or
+                System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden))
+            return response;
+
+        try
+        {
+            githubToken = await GetGitHubTokenAsync();
+        }
+        catch
+        {
+            return response;
+        }
+
+        response.Dispose();
+        return await Http.SendAsync(CreateApiRequest(source), completionOption);
     }
 
     private static async Task<string> GetGitHubTokenAsync()
@@ -242,7 +265,7 @@ internal sealed class LauncherForm : Form
 
     private async Task DownloadFileAsync(string source, string destination)
     {
-        using var response = await Http.SendAsync(CreateApiRequest(source), HttpCompletionOption.ResponseHeadersRead);
+        using var response = await SendApiRequestAsync(source, HttpCompletionOption.ResponseHeadersRead);
         response.EnsureSuccessStatusCode();
         await using var input = await response.Content.ReadAsStreamAsync();
         await using var output = File.Create(destination);
