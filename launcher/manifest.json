@@ -4,7 +4,7 @@
     {
       "source": "tank-research.js",
       "target": "tank-research.js",
-      "sha256": "7dd697142df57e281650390e668b9f26b034737e93d704e018ea7515d8e2a892"
+      "sha256": "8a3b69d21fb388b49fa2eb1be69672fc78c9ad2eb4d59394c9ab169b0ab99e7d"
     },
     {
       "source": "tank-camo.png",
@@ -19,7 +19,7 @@
     {
       "source": "index.html",
       "target": "tank-game.html",
-      "sha256": "1fe396c8a241c586252605d0c89f8002e3b3f1fa171ebd1896468e25e5164584"
+      "sha256": "e734eb1aa93609031cd64db92e435425aea5798cb527969d8e06b59c88165149"
     }
   ]
 }
