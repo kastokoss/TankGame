@@ -1,10 +1,10 @@
 {
-  "version": "1.0.5",
+  "version": "1.0.6",
   "files": [
     {
       "source": "index.html",
       "target": "tank-game.html",
-      "sha256": "18309e51148e59e1e78c12fec7813687bf3fa24fcf4fcb85b05b14b1c9e65da7"
+      "sha256": "4968c1795414cd2fbdac30aaa9785a121978658479113477df17062997577b89"
     },
     {
       "source": "tank-camo.png",
@@ -14,7 +14,7 @@
     {
       "source": "models/tank-model.js",
       "target": "tank-model.js",
-      "sha256": "0d4147fb78deeeeb15ec8bd91898fe10e95572a28e97de3fad3495000ecdda00"
+      "sha256": "4cdf87fdbdea0a3d169a87d4b387bf6bac468952a0beb84e3b63db4eb61bc269"
     }
   ]
 }
