@@ -69,7 +69,7 @@ let nativeMouseDx=0,nativeMouseDy=0,diff='normal',tankType='medium',player=null,
  function vehicleSpec(node=selectedVehicle()){
   if(vehicleSpecCache.has(node.id))return vehicleSpecCache.get(node.id);
   let base=tanks[node.branch.base],bonus=node.country.bonuses,t=node.tier-1,model=node.model,scale=model==='scout'?.82:model==='heavy'?1.15:model==='sniper'?.9:1;
-  let spec={...base,label:node.name,color:node.country.color,countryName:node.country.name,tier:node.tier,model,scale,hp:Math.round(base.hp*bonus.hp*(1+t*.16)),speed:base.speed*bonus.speed*(1+t*.03),accel:base.accel*(1+t*.06),brake:base.brake*(1+t*.04),turn:base.turn*bonus.turn/(1+t*.035),turnAccel:base.turnAccel*bonus.turn/(1+t*.04),turnBrake:base.turnBrake*bonus.turn/(1+t*.04),turretTurn:base.turretTurn*bonus.turret/(1+t*.02),reload:base.reload*bonus.reload/(1+t*.04),damage:base.damage*bonus.damage*(1+t*.12),penetration:Math.round(base.penetration*bonus.penetration*(1+t*.13)),armor:Object.fromEntries(Object.entries(base.armor).map(([side,value])=>[side,Math.round(value*bonus.armor*(1+t*.12))]))};
+  let spec={...base,label:node.name,color:node.country.color,countryName:node.country.name,tier:node.tier,model,design:node.design,scale,hp:Math.round(base.hp*bonus.hp*(1+t*.16)),speed:base.speed*bonus.speed*(1+t*.03),accel:base.accel*(1+t*.06),brake:base.brake*(1+t*.04),turn:base.turn*bonus.turn/(1+t*.035),turnAccel:base.turnAccel*bonus.turn/(1+t*.04),turnBrake:base.turnBrake*bonus.turn/(1+t*.04),turretTurn:base.turretTurn*bonus.turret/(1+t*.02),reload:base.reload*bonus.reload/(1+t*.04),damage:base.damage*bonus.damage*(1+t*.12),penetration:Math.round(base.penetration*bonus.penetration*(1+t*.13)),armor:Object.fromEntries(Object.entries(base.armor).map(([side,value])=>[side,Math.round(value*bonus.armor*(1+t*.12))]))};
   vehicleSpecCache.set(node.id,spec);return spec;
  }
  function playerSpec(){return vehicleSpec(selectedVehicle())}
@@ -77,9 +77,9 @@ let nativeMouseDx=0,nativeMouseDy=0,diff='normal',tankType='medium',player=null,
  tankType=selectedVehicle().model;
 // Half-extents of each model's track footprint before its visual scale is applied.
  const tankFootprints={scout:{halfWidth:.681,halfLength:.916},medium:{halfWidth:.787,halfLength:1.047},heavy:{halfWidth:.916,halfLength:1.156},sniper:{halfWidth:.719,halfLength:1.049}};
- function tankPose(o,x=o.x,z=o.z,yaw=o===player?o.bodyYaw:(o.yaw||0)){
-  let spec=o===player?playerSpec():null,type=o===player?tankType:(o.type==='guard'?'medium':o.type||'medium'),scale=o===player?spec.scale:(o.size||1),shape=tankFootprints[type]||tankFootprints.medium;
-  return{x,z,yaw,hx:shape.halfWidth*scale*(spec?spec.design.hull.width:1),hz:shape.halfLength*scale*(spec?spec.design.hull.length:1)};
+function tankPose(o,x=o.x,z=o.z,yaw=o===player?o.bodyYaw:(o.yaw||0)){
+  let spec=o===player?playerSpec():null,design=spec&&spec.design,type=o===player?tankType:(o.type==='guard'?'medium':o.type||'medium'),scale=o===player?spec.scale:(o.size||1),shape=tankFootprints[type]||tankFootprints.medium;
+  return{x,z,yaw,hx:shape.halfWidth*scale*(design?design.hull.width:1),hz:shape.halfLength*scale*(design?design.hull.length:1)};
  }
  function overlapsBox(a,b,padding=0){
   let ac=Math.cos(a.yaw),as=Math.sin(a.yaw),bc=Math.cos(b.yaw),bs=Math.sin(b.yaw),dx=b.x-a.x,dz=b.z-a.z;
