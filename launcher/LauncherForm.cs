@@ -21,6 +21,7 @@ internal sealed class LauncherForm : Form
     private readonly Button checkButton;
     private string githubToken = "";
     private bool updating;
+    private bool launchAfterUpdate;
 
     public LauncherForm()
     {
@@ -76,13 +77,13 @@ internal sealed class LauncherForm : Form
             Text = "Играть",
             Location = new Point(29, 185),
             Size = new Size(190, 46),
-            Enabled = false,
+            Enabled = CanPlay(),
             FlatStyle = FlatStyle.Flat,
             BackColor = Color.FromArgb(224, 185, 87),
             ForeColor = Color.FromArgb(22, 27, 21),
             Font = new Font("Segoe UI", 11, FontStyle.Bold)
         };
-        playButton.Click += (_, _) => LaunchGame();
+        playButton.Click += (_, _) => RequestLaunch();
         Controls.Add(playButton);
 
         checkButton = new Button
@@ -112,7 +113,9 @@ internal sealed class LauncherForm : Form
     {
         if (updating) return;
         updating = true;
-        playButton.Enabled = false;
+        // Keep the installed version available while checking GitHub. If the user
+        // presses Play during an update, launch it as soon as the check completes.
+        playButton.Enabled = CanPlay();
         checkButton.Enabled = false;
         progressBar.Style = ProgressBarStyle.Marquee;
         statusLabel.Text = "Проверяю версию на GitHub…";
@@ -176,8 +179,26 @@ internal sealed class LauncherForm : Form
             playButton.Enabled = CanPlay();
             checkButton.Enabled = true;
             updating = false;
-            if (!File.Exists(gameExe)) statusLabel.Text = "Распакуйте архив полностью: не найден файл игры.";
+            if (!CanPlay()) statusLabel.Text = "Не хватает файлов игры. Распакуйте архив полностью или подключитесь к интернету для загрузки.";
+            if (launchAfterUpdate)
+            {
+                launchAfterUpdate = false;
+                if (CanPlay()) LaunchGame();
+            }
         }
+    }
+
+    private void RequestLaunch()
+    {
+        if (updating)
+        {
+            launchAfterUpdate = true;
+            playButton.Enabled = false;
+            statusLabel.Text = "Запускаю игру после проверки обновлений…";
+            return;
+        }
+
+        LaunchGame();
     }
 
     private static void ValidateFileEntry(UpdateFile file)
