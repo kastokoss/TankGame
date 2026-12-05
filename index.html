@@ -32,9 +32,88 @@ const tankModelBuffers=Object.create(null);for(const [variant,data] of Object.en
 const blocks=[{x:12.25,z:7.35,w:6.5,d:1.7,h:1.25,kind:'bunker'},{x:33.5,z:9.75,w:2,d:7.5,h:1.6,kind:'pillar'},{x:23.75,z:14.05,w:7.5,d:2.1,h:1.4,kind:'wall'},{x:8.35,z:23.25,w:2.2,d:6,h:1.5,kind:'bunker'},{x:38.75,z:21.7,w:6.5,d:1.9,h:1.35,kind:'bunker'},{x:27.25,z:24.95,w:4.5,d:1.4,h:1.1,kind:'crate'},{x:6.8,z:13.6,w:2.4,d:2.1,h:1.05,kind:'crate'},{x:18.1,z:5.6,w:4,d:1.2,h:.72,kind:'sandbag'},{x:27.5,z:6.4,w:1.15,d:1.15,h:1.05,kind:'drum'},{x:29.1,z:6.4,w:1.15,d:1.15,h:1.05,kind:'drum'},{x:17.2,z:19.5,w:3.8,d:3.2,h:.8,kind:'rubble'},{x:42,z:13,w:2.8,d:4.8,h:.9,kind:'ramp'},{x:18,z:27,w:5,d:.9,h:.6,kind:'sandbag'},{x:31.5,z:17.4,w:2.4,d:2.4,h:1.35,kind:'crate'},{x:5.2,z:18.4,w:1.3,d:1.3,h:1.45,kind:'pillar'},{x:41,z:5.5,w:3.4,d:2.5,h:1.05,kind:'rubble'}],floorZones=[{x:13,z:17,w:10,d:17,c:'#647d58'},{x:36,z:7,w:13,d:10,c:'#6b855d'},{x:35,z:24,w:12,d:8,c:'#617a56'}];
 const keys=new Set(),modes={easy:{label:'Лёгкая',hp:1,speed:1.8,cool:2.25,playerReload:.25,damage:7,lead:.2},normal:{label:'Обычная',hp:2,speed:2.6,cool:1.4,playerReload:.4,damage:8,lead:.65},hard:{label:'Сложная',hp:3,speed:3.2,cool:.9,playerReload:.6,damage:15,lead:1.25}},tanks={scout:{label:'Разведчик',hp:75,speed:7.2,accel:5.4,brake:5.8,turn:1.15,turnAccel:2.8,turnBrake:2.4,turretTurn:3.2,reload:.8,damage:.8,penetration:48,armor:{front:55,side:32,rear:20},color:'#9bc77a'},medium:{label:'Универсал',hp:100,speed:5.6,accel:3.6,brake:4,turn:.72,turnAccel:1.7,turnBrake:1.6,turretTurn:2.6,reload:1,damage:1,penetration:62,armor:{front:70,side:48,rear:30},color:'#c9d47d'},heavy:{label:'Тяжёлый',hp:145,speed:4.3,accel:2.5,brake:2.9,turn:.43,turnAccel:.9,turnBrake:.8,turretTurn:1.9,reload:1.5,damage:1.6,penetration:82,armor:{front:92,side:68,rear:46},color:'#8faabd'}},types={scout:{label:'Разведчик',color:'#55bd91',size:.78,hp:.65,speed:1.45,accel:4.5,turnRate:1.4,turretTurn:2.3,rate:.78,damage:.7,penetration:43,armor:{front:40,side:28,rear:17},range:16,shot:10},guard:{label:'Поддержка',color:'#da7560',size:1,hp:1,speed:1,accel:3.5,turnRate:1.05,turretTurn:1.8,rate:1,damage:1,penetration:55,armor:{front:52,side:36,rear:24},range:19,shot:9},heavy:{label:'Тяжёлый',color:'#d1a94c',size:1.22,hp:2,speed:.72,accel:2.1,turnRate:.65,turretTurn:1.1,rate:1.25,damage:1.5,penetration:76,armor:{front:82,side:60,rear:42},range:16,shot:8},sniper:{label:'Снайпер',color:'#78a9d7',size:.9,hp:1,speed:.78,accel:2.3,turnRate:.75,turretTurn:1.5,rate:1.65,damage:1.25,penetration:70,armor:{front:48,side:32,rear:20},range:28,shot:12}};
 let nativeMouseDx=0,nativeMouseDy=0,diff='normal',tankType='medium',player=null,aimYaw=0,aimPitch=0,aimBaseYaw=0,aimBasePitch=0,enemies=[],shots=[],enemyShots=[],score=0,wave=1,spawnSerial=0,active=false,fire=false,combatNotice={text:'',color:'#eaf2d2',until:0},mouse={x:480,y:300},prev=performance.now(),camera={distance:12,yaw:0,pitch:0};
-function blocked(x,z,r=.38){if(x<r||z<r||x>48-r||z>30-r)return true;return blocks.some(b=>Math.abs(x-b.x)<b.w/2+r&&Math.abs(z-b.z)<b.d/2+r)}
-function moveToward(o,tx,tz,speed,dt){let dx=tx-o.x,dz=tz-o.z,d=Math.hypot(dx,dz),oldX=o.x,oldZ=o.z,desired=Math.min(speed,d*1.1);if(d>.001){dx/=d;dz/=d}else{dx=0;dz=0}let accel=o.accel||3,ax=dx*desired-(o.vx||0),az=dz*desired-(o.vz||0),change=Math.hypot(ax,az),maxChange=accel*dt;if(change>maxChange){ax*=maxChange/change;az*=maxChange/change}o.vx=(o.vx||0)+ax;o.vz=(o.vz||0)+az;let nx=o.x+o.vx*dt,nz=o.z+o.vz*dt,moved=false;if(!blocked(nx,o.z)){o.x=nx;moved=true}else o.vx=0;if(!blocked(o.x,nz)){o.z=nz;moved=true}else o.vz=0;if(!moved&&d>.15){for(const k of [o.turn||1,-(o.turn||1)]){let sx=o.x-dz*k*speed*dt*.45,sz=o.z+dx*k*speed*dt*.45;if(!blocked(sx,sz)){o.x=sx;o.z=sz;o.vx=dt?(sx-oldX)/dt:0;o.vz=dt?(sz-oldZ)/dt:0;o.turn=k;break}}}}
-function spawn(){let type=['scout','guard','heavy','sniper'][spawnSerial%4],q=types[type],m=modes[diff],side=spawnSerial%4,x=side===0?.8:side===1?47.2:2+Math.random()*44,z=side===2?.8:side===3?29.2:2+Math.random()*26;if(Math.hypot(x-player.x,z-player.z)<10)x=47-x;let hp=Math.max(1,Math.ceil(m.hp*q.hp));enemies.push({x,z,type,label:q.label,color:q.color,size:q.size,hp,maxHp:hp,armor:q.armor,vx:0,vz:0,accel:q.accel,turnRate:q.turnRate,turretTurn:q.turretTurn,yaw:Math.random()*6.28,turretYaw:Math.random()*6.28,speed:m.speed*q.speed,rate:m.cool*q.rate,damage:m.damage*q.damage,penetration:q.penetration,range:q.range,shot:q.shot,cd:3+Math.random()*m.cool,angle:Math.random()*6.28,turn:Math.random()<.5?1:-1,pack:Math.floor(spawnSerial/4),member:spawnSerial%4});spawnSerial++}
+// Half-extents of each model's track footprint before its visual scale is applied.
+ const tankFootprints={scout:{halfWidth:.681,halfLength:.916},medium:{halfWidth:.787,halfLength:1.047},heavy:{halfWidth:.916,halfLength:1.156},sniper:{halfWidth:.719,halfLength:1.049}};
+ function tankPose(o,x=o.x,z=o.z,yaw=o===player?o.bodyYaw:(o.yaw||0)){
+  let type=o===player?tankType:(o.type==='guard'?'medium':o.type||'medium'),scale=o===player?(tankType==='heavy'?1.15:tankType==='scout'?.82:1):(o.size||1),shape=tankFootprints[type]||tankFootprints.medium;
+  return{x,z,yaw,hx:shape.halfWidth*scale,hz:shape.halfLength*scale};
+ }
+ function overlapsBox(a,b,padding=0){
+  let ac=Math.cos(a.yaw),as=Math.sin(a.yaw),bc=Math.cos(b.yaw),bs=Math.sin(b.yaw),dx=b.x-a.x,dz=b.z-a.z;
+  for(const [ux,uz] of [[ac,as],[-as,ac],[bc,bs],[-bs,bc]]){
+   let ar=a.hx*Math.abs(ux*ac+uz*as)+a.hz*Math.abs(ux*(-as)+uz*ac),br=b.hx*Math.abs(ux*bc+uz*bs)+b.hz*Math.abs(ux*(-bs)+uz*bc);
+   if(Math.abs(dx*ux+dz*uz)>=ar+br+padding)return false;
+  }
+  return true;
+ }
+ function canTankOccupy(o,x=o.x,z=o.z,yaw=o===player?o.bodyYaw:(o.yaw||0)){
+  const a=tankPose(o,x,z,yaw),ex=Math.abs(Math.cos(yaw))*a.hx+Math.abs(Math.sin(yaw))*a.hz,ez=Math.abs(Math.sin(yaw))*a.hx+Math.abs(Math.cos(yaw))*a.hz;
+  if(x-ex<0||x+ex>48||z-ez<0||z+ez>30)return false;
+  for(const b of blocks)if(overlapsBox(a,{x:b.x,z:b.z,yaw:0,hx:b.w/2,hz:b.d/2},.015))return false;
+  if(player&&o!==player&&overlapsBox(a,tankPose(player),.035))return false;
+  for(const other of enemies)if(other!==o&&!other.dead&&overlapsBox(a,tankPose(other),.035))return false;
+  return true;
+ }
+ function moveTank(o,dx,dz,yaw=o===player?o.bodyYaw:(o.yaw||0)){
+  let distance=Math.hypot(dx,dz),steps=Math.max(1,Math.ceil(distance/.12)),sx=dx/steps,sz=dz/steps,collided=false;
+  for(let i=0;i<steps;i++){
+   let tx=o.x+sx,tz=o.z+sz;
+   if(canTankOccupy(o,tx,tz,yaw)){o.x=tx;o.z=tz;continue}
+   let canX=canTankOccupy(o,tx,o.z,yaw),canZ=canTankOccupy(o,o.x,tz,yaw);
+   if(!canX&&!canZ){collided=true;break}
+   if(canX&&canZ){let xError=(tz-o.z)**2,zError=(tx-o.x)**2;if(xError<=zError)o.x=tx;else o.z=tz}
+   else if(canX)o.x=tx;else o.z=tz;
+   collided=true;
+  }
+  return collided;
+ }
+ function segmentBoxEntry(x0,z0,x1,z1,minX,maxX,minZ,maxZ){
+  let t0=0,t1=1,dx=x1-x0,dz=z1-z0;
+  for(const [start,delta,min,max] of [[x0,dx,minX,maxX],[z0,dz,minZ,maxZ]]){
+   if(Math.abs(delta)<1e-9){if(start<min||start>max)return null;continue}
+   let a=(min-start)/delta,b=(max-start)/delta;if(a>b)[a,b]=[b,a];t0=Math.max(t0,a);t1=Math.min(t1,b);if(t0>t1)return null;
+  }
+  return t0;
+ }
+ function segmentTankHit(x0,z0,x1,z1,o,radius=.07){
+  let b=tankPose(o),c=Math.cos(b.yaw),s=Math.sin(b.yaw),toLocal=(x,z)=>{let dx=x-b.x,dz=z-b.z;return{x:dx*c+dz*s,z:-dx*s+dz*c}},a=toLocal(x0,z0),q=toLocal(x1,z1);
+  return segmentBoxEntry(a.x,a.z,q.x,q.z,-b.hx-radius,b.hx+radius,-b.hz-radius,b.hz+radius);
+ }
+ function segmentObstacleHit(x0,z0,x1,z1,radius=.06){
+  let best=null;
+  for(const b of blocks){let t=segmentBoxEntry(x0,z0,x1,z1,b.x-b.w/2-radius,b.x+b.w/2+radius,b.z-b.d/2-radius,b.z+b.d/2+radius);if(t!==null&&(best===null||t<best))best=t}
+  if(x1<0||x1>48||z1<0||z1>30){let t=segmentBoxEntry(x0,z0,x1,z1,0,48,0,30);if(t!==null&&(best===null||t<best))best=t}
+  return best;
+ }
+function moveToward(o,tx,tz,speed,dt){
+  let dx=tx-o.x,dz=tz-o.z,d=Math.hypot(dx,dz),oldX=o.x,oldZ=o.z,desired=Math.min(speed,d*1.1);
+  if(d>.001){dx/=d;dz/=d}else{dx=0;dz=0}
+  let accel=o.accel||3,ax=dx*desired-(o.vx||0),az=dz*desired-(o.vz||0),change=Math.hypot(ax,az),maxChange=accel*dt;
+  if(change>maxChange){ax*=maxChange/change;az*=maxChange/change}
+  o.vx=(o.vx||0)+ax;o.vz=(o.vz||0)+az;
+  let blockedMove=moveTank(o,o.vx*dt,o.vz*dt,o.yaw);
+  if(blockedMove){o.vx=dt?(o.x-oldX)/dt:0;o.vz=dt?(o.z-oldZ)/dt:0}
+  if(blockedMove&&d>.15&&Math.hypot(o.x-oldX,o.z-oldZ)<Math.max(.02,desired*dt*.3)){
+   for(const k of [o.turn||1,-(o.turn||1)]){let sx=-dz*k*speed*dt*.55,sz=dx*k*speed*dt*.55,beforeX=o.x,beforeZ=o.z;moveTank(o,sx,sz,o.yaw);if(Math.hypot(o.x-beforeX,o.z-beforeZ)>.01){o.vx=dt?(o.x-oldX)/dt:0;o.vz=dt?(o.z-oldZ)/dt:0;o.turn=k;break}}
+  }
+ }
+function spawn(){
+  let type=['scout','guard','heavy','sniper'][spawnSerial%4],q=types[type],m=modes[diff],yaw=Math.random()*6.28,hp=Math.max(1,Math.ceil(m.hp*q.hp));
+  let e={x:0,z:0,type,label:q.label,color:q.color,size:q.size,hp,maxHp:hp,armor:q.armor,vx:0,vz:0,accel:q.accel,turnRate:q.turnRate,turretTurn:q.turretTurn,yaw,turretYaw:Math.random()*6.28,speed:m.speed*q.speed,rate:m.cool*q.rate,damage:m.damage*q.damage,penetration:q.penetration,range:q.range,shot:q.shot,cd:3+Math.random()*m.cool,angle:Math.random()*6.28,turn:Math.random()<.5?1:-1,pack:Math.floor(spawnSerial/4),member:spawnSerial%4};
+  let shape=tankPose(e,0,0,yaw),edgeX=Math.abs(Math.cos(yaw))*shape.hx+Math.abs(Math.sin(yaw))*shape.hz+.08,edgeZ=Math.abs(Math.sin(yaw))*shape.hx+Math.abs(Math.cos(yaw))*shape.hz+.08,preferred=spawnSerial%4,fallback=null,position=null;
+  for(let attempt=0;attempt<220;attempt++){
+   let side=attempt<4?(preferred+attempt)%4:Math.floor(Math.random()*4),x,z;
+   if(side===0){x=edgeX;z=edgeZ+Math.random()*(30-2*edgeZ)}else if(side===1){x=48-edgeX;z=edgeZ+Math.random()*(30-2*edgeZ)}else if(side===2){z=edgeZ;x=edgeX+Math.random()*(48-2*edgeX)}else{z=30-edgeZ;x=edgeX+Math.random()*(48-2*edgeX)}
+   let distance=Math.hypot(x-player.x,z-player.z);
+   if(distance<10&&attempt<16){x=48-x;distance=Math.hypot(x-player.x,z-player.z)}
+   if(!canTankOccupy(e,x,z,yaw))continue;
+   if(distance>=10){position={x,z};break}
+   if(!fallback)fallback={x,z};
+  }
+  if(!position)position=fallback;
+  if(position){e.x=position.x;e.z=position.z;enemies.push(e)}
+  spawnSerial++
+ }
 function setCenterCursorMode(enabled){if(!(window.chrome&&window.chrome.webview))return;window.nativeCenterCursor=enabled;nativeMouseDx=0;nativeMouseDy=0;const button=document.querySelector('#centerCursorButton');button.textContent=enabled?'Курсор всегда в центре: вкл.':'Возвращать курсор в центр';if(player){mouse.x=canvas.width/2;mouse.y=canvas.height/2;aimBaseYaw=camera.yaw;aimBasePitch=camera.pitch;captureAimTarget()}const r=canvas.getBoundingClientRect();window.chrome.webview.postMessage({type:'centerMode',enabled,cx:r.left+r.width/2,cy:r.top+r.height/2})}
 function reset(){player={x:4,z:4,hp:tanks[tankType].hp,maxHp:tanks[tankType].hp,armor:tanks[tankType].armor,vx:0,vz:0,moveSpeed:0,cd:0,yaw:0,gunPitch:0,bodyYaw:0,turnRate:0,invulnUntil:performance.now()+1200};combatNotice={text:'',color:'#eaf2d2',until:0};camera.yaw=player.bodyYaw;camera.pitch=0;mouse.x=canvas.width/2;mouse.y=canvas.height/2;aimYaw=camera.yaw;aimPitch=camera.pitch;aimBaseYaw=camera.yaw;aimBasePitch=camera.pitch;enemies=[];shots=[];enemyShots=[];score=0;wave=1;spawnSerial=0;for(let i=0;i<4;i++)spawn();active=true;document.querySelector('#intro').classList.add('hide');document.querySelector('#over').classList.add('hide');ui();if(window.chrome&&window.chrome.webview)setCenterCursorMode(true)}
 function captureAimTarget(){if(!player)return;let nx=mouse.x/canvas.width*2-1,ny=1-2*mouse.y/canvas.height,scale=Math.tan(24*Math.PI/180);aimYaw=aimBaseYaw+Math.atan(nx*scale*canvas.width/canvas.height);aimPitch=Math.max(-.62,Math.min(.42,aimBasePitch+Math.atan(ny*scale)))}
@@ -44,11 +123,54 @@ function blockedLine(x,z,xx,zz){let n=Math.ceil(Math.hypot(xx-x,zz-z)/.12);for(l
 function armorSide(yaw,sourceX,sourceZ,targetX,targetZ){let dx=sourceX-targetX,dz=sourceZ-targetZ,d=Math.hypot(dx,dz)||1,front=(dx*Math.sin(yaw)-dz*Math.cos(yaw))/d;if(front>.55)return'front';if(front<-.55)return'rear';return'side'}
 function armorSideName(side){return side==='front'?'ЛОБ':side==='rear'?'КОРМА':'БОРТ'}
 function resolveArmorHit(target,hullYaw,shot,sourceX,sourceZ,targetX,targetZ){let side=armorSide(hullYaw,sourceX,sourceZ,targetX,targetZ),armor=target.armor[side],pen=shot.penetration,sideName=armorSideName(side);if(pen<armor){combatNotice={text:`НЕПРОБИТИЕ · ${sideName} ${armor} / ПРОБИТИЕ ${pen}`,color:'#ff9b78',until:performance.now()+1250};return false}let zoneMultiplier=side==='front'?.82:side==='rear'?1.35:1,overmatch=1+Math.min(.22,Math.max(0,(pen-armor)/Math.max(armor,1))*.12),damage=shot.damage*zoneMultiplier*overmatch;target.hp-=damage;combatNotice={text:`ПРОБИТИЕ · ${sideName} · −${damage.toFixed(1)}`,color:'#f3c969',until:performance.now()+1250};return true}
-function update(dt){if(!active)return;let ox=player.x,oz=player.z,throttle=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0),steer=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0),spec=tanks[tankType];let turnTarget=steer*spec.turn,turnDelta=turnTarget-player.turnRate,turnStep=(steer?spec.turnAccel:spec.turnBrake)*dt;player.turnRate+=Math.max(-turnStep,Math.min(turnStep,turnDelta));player.bodyYaw+=player.turnRate*dt;let targetSpeed=throttle*spec.speed,dSpeed=targetSpeed-player.moveSpeed,step=(throttle?spec.accel:spec.brake)*dt;if(Math.abs(dSpeed)>step)player.moveSpeed+=Math.sign(dSpeed)*step;else player.moveSpeed=targetSpeed;let dx=Math.sin(player.bodyYaw)*player.moveSpeed,dz=-Math.cos(player.bodyYaw)*player.moveSpeed,nx=player.x+dx*dt,nz=player.z+dz*dt;if(!blocked(nx,nz)){player.x=nx;player.z=nz}else player.moveSpeed=0;player.vx=dt?(player.x-ox)/dt:0;player.vz=dt?(player.z-oz)/dt:0;let solution=aimSolution(),targetYaw=solution.yaw,turretDiff=Math.atan2(Math.sin(targetYaw-player.yaw),Math.cos(targetYaw-player.yaw));player.yaw+=Math.max(-spec.turretTurn*dt,Math.min(spec.turretTurn*dt,turretDiff));let targetPitch=solution.pitch;player.gunPitch+=Math.max(-spec.turretTurn*.65*dt,Math.min(spec.turretTurn*.65*dt,targetPitch-player.gunPitch));let yawError=Math.atan2(Math.sin(aimYaw-camera.yaw),Math.cos(aimYaw-camera.yaw)),yawFollow=1-Math.exp(-4.4*dt),pitchFollow=1-Math.exp(-3.8*dt);camera.yaw+=yawError*yawFollow;camera.pitch+=Math.max(-.62-camera.pitch,Math.min(.42-camera.pitch,aimPitch-camera.pitch))*pitchFollow;player.cd-=dt;if((fire||keys.has('Space'))&&player.cd<=0){let a=player.yaw,v=18,flat=Math.cos(player.gunPitch);shots.push({x:player.x+Math.sin(a)*1.1*flat,z:player.z-Math.cos(a)*1.1*flat,vx:Math.sin(a)*v*flat,vz:-Math.cos(a)*v*flat,damage:tanks[tankType].damage,penetration:tanks[tankType].penetration,life:2});player.cd=modes[diff].playerReload*tanks[tankType].reload}
-for(const e of enemies){let dx=player.x-e.x,dz=player.z-e.z,d=Math.hypot(dx,dz),a=Math.atan2(dx,-dz);e.cd-=dt;let tx=e.x,tz=e.z;if(e.type==='scout'){if(d>7){tx=player.x-dx/Math.max(d,1)*2.1;tz=player.z-dz/Math.max(d,1)*2.1}else{e.angle+=dt*e.turn*2.2;tx=player.x+Math.cos(e.angle)*1.8;tz=player.z+Math.sin(e.angle)*1.8}}else if(e.type==='heavy'){tx=player.x-dx/Math.max(d,1)*1.05;tz=player.z-dz/Math.max(d,1)*1.05}else if(e.type==='sniper'){if(d>20||d<13){let r=d>20?17:19;tx=player.x-dx/Math.max(d,1)*r;tz=player.z-dz/Math.max(d,1)*r}}else{let ang=e.pack*1.7+e.member*1.57;tx=player.x+Math.cos(ang)*10;tz=player.z+Math.sin(ang)*10}moveToward(e,tx,tz,e.speed,dt);let hullError=Math.atan2(Math.sin(a-e.yaw),Math.cos(a-e.yaw)),hullStep=e.turnRate*dt;e.yaw+=Math.max(-hullStep,Math.min(hullStep,hullError));let turretError=Math.atan2(Math.sin(a-e.turretYaw),Math.cos(a-e.turretYaw)),turretStep=e.turretTurn*dt;e.turretYaw+=Math.max(-turretStep,Math.min(turretStep,turretError));if(d<e.range&&e.cd<=0&&!blockedLine(e.x,e.z,player.x,player.z)){let speed=e.shot,p=lead(e,speed);if(blockedLine(e.x,e.z,p.x,p.z))p={x:player.x,z:player.z};let an=Math.atan2(p.x-e.x,-(p.z-e.z));enemyShots.push({x:e.x+Math.sin(an)*.7,z:e.z-Math.cos(an)*.7,vx:Math.sin(an)*speed,vz:-Math.cos(an)*speed,damage:e.damage,penetration:e.penetration,color:e.color,life:4});e.cd=e.rate}}
-for(const s of shots){let x=s.x,z=s.z;s.x+=s.vx*dt;s.z+=s.vz*dt;s.life-=dt;for(const e of enemies)if(s.life>0&&Math.hypot(s.x-e.x,s.z-e.z)<.65*e.size){resolveArmorHit(e,e.yaw,s,x,z,e.x,e.z);s.life=0;if(e.hp<=0){e.dead=true;score++}}if(blockedLine(x,z,s.x,s.z))s.life=0}shots=shots.filter(s=>s.life>0);enemies=enemies.filter(e=>!e.dead);
-for(const s of enemyShots){let x=s.x,z=s.z;s.x+=s.vx*dt;s.z+=s.vz*dt;s.life-=dt;if(Math.hypot(s.x-player.x,s.z-player.z)<.8){s.life=0;if(performance.now()>=player.invulnUntil){resolveArmorHit(player,player.bodyYaw,s,x,z,player.x,player.z);player.hitAt=performance.now()}if(player.hp<=0){player.hp=0;active=false;setCenterCursorMode(false);document.querySelector('#final').textContent=score;document.querySelector('#over').classList.remove('hide')}}if(blockedLine(x,z,s.x,s.z))s.life=0}enemyShots=enemyShots.filter(s=>s.life>0);
-if(!enemies.length){wave++;for(let i=0;i<Math.min(4+wave,10);i++)spawn()}ui()}
+function update(dt){
+  if(!active)return;
+  let ox=player.x,oz=player.z,throttle=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0),steer=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0),spec=tanks[tankType];
+  let turnTarget=steer*spec.turn,turnDelta=turnTarget-player.turnRate,turnStep=(steer?spec.turnAccel:spec.turnBrake)*dt;
+  player.turnRate+=Math.max(-turnStep,Math.min(turnStep,turnDelta));
+  let nextBodyYaw=player.bodyYaw+player.turnRate*dt;
+  if(canTankOccupy(player,player.x,player.z,nextBodyYaw))player.bodyYaw=nextBodyYaw;else player.turnRate=0;
+  let targetSpeed=throttle*spec.speed,dSpeed=targetSpeed-player.moveSpeed,step=(throttle?spec.accel:spec.brake)*dt;
+  if(Math.abs(dSpeed)>step)player.moveSpeed+=Math.sign(dSpeed)*step;else player.moveSpeed=targetSpeed;
+  let dx=Math.sin(player.bodyYaw)*player.moveSpeed*dt,dz=-Math.cos(player.bodyYaw)*player.moveSpeed*dt;
+  if(moveTank(player,dx,dz,player.bodyYaw))player.moveSpeed=0;
+  player.vx=dt?(player.x-ox)/dt:0;player.vz=dt?(player.z-oz)/dt:0;
+  let solution=aimSolution(),targetYaw=solution.yaw,turretDiff=Math.atan2(Math.sin(targetYaw-player.yaw),Math.cos(targetYaw-player.yaw));
+  player.yaw+=Math.max(-spec.turretTurn*dt,Math.min(spec.turretTurn*dt,turretDiff));
+  let targetPitch=solution.pitch;player.gunPitch+=Math.max(-spec.turretTurn*.65*dt,Math.min(spec.turretTurn*.65*dt,targetPitch-player.gunPitch));
+  let yawError=Math.atan2(Math.sin(aimYaw-camera.yaw),Math.cos(aimYaw-camera.yaw)),yawFollow=1-Math.exp(-4.4*dt),pitchFollow=1-Math.exp(-3.8*dt);
+  camera.yaw+=yawError*yawFollow;camera.pitch+=Math.max(-.62-camera.pitch,Math.min(.42-camera.pitch,aimPitch-camera.pitch))*pitchFollow;
+  player.cd-=dt;
+  if((fire||keys.has('Space'))&&player.cd<=0){let a=player.yaw,v=18,flat=Math.cos(player.gunPitch);shots.push({x:player.x+Math.sin(a)*1.1*flat,z:player.z-Math.cos(a)*1.1*flat,vx:Math.sin(a)*v*flat,vz:-Math.cos(a)*v*flat,damage:tanks[tankType].damage,penetration:tanks[tankType].penetration,life:2});player.cd=modes[diff].playerReload*tanks[tankType].reload}
+  for(const e of enemies){
+   let dx=player.x-e.x,dz=player.z-e.z,d=Math.hypot(dx,dz),a=Math.atan2(dx,-dz);e.cd-=dt;let tx=e.x,tz=e.z;
+   if(e.type==='scout'){if(d>7){tx=player.x-dx/Math.max(d,1)*2.1;tz=player.z-dz/Math.max(d,1)*2.1}else{e.angle+=dt*e.turn*2.2;tx=player.x+Math.cos(e.angle)*1.8;tz=player.z+Math.sin(e.angle)*1.8}}
+   else if(e.type==='heavy'){tx=player.x-dx/Math.max(d,1)*1.05;tz=player.z-dz/Math.max(d,1)*1.05}
+   else if(e.type==='sniper'){if(d>20||d<13){let r=d>20?17:19;tx=player.x-dx/Math.max(d,1)*r;tz=player.z-dz/Math.max(d,1)*r}}
+   else{let ang=e.pack*1.7+e.member*1.57;tx=player.x+Math.cos(ang)*10;tz=player.z+Math.sin(ang)*10}
+   moveToward(e,tx,tz,e.speed,dt);
+   let hullError=Math.atan2(Math.sin(a-e.yaw),Math.cos(a-e.yaw)),hullStep=e.turnRate*dt,nextYaw=e.yaw+Math.max(-hullStep,Math.min(hullStep,hullError));
+   if(canTankOccupy(e,e.x,e.z,nextYaw))e.yaw=nextYaw;
+   let turretError=Math.atan2(Math.sin(a-e.turretYaw),Math.cos(a-e.turretYaw)),turretStep=e.turretTurn*dt;e.turretYaw+=Math.max(-turretStep,Math.min(turretStep,turretError));
+   if(d<e.range&&e.cd<=0&&!blockedLine(e.x,e.z,player.x,player.z)){let speed=e.shot,p=lead(e,speed);if(blockedLine(e.x,e.z,p.x,p.z))p={x:player.x,z:player.z};let an=Math.atan2(p.x-e.x,-(p.z-e.z));enemyShots.push({x:e.x+Math.sin(an)*.7,z:e.z-Math.cos(an)*.7,vx:Math.sin(an)*speed,vz:-Math.cos(an)*speed,damage:e.damage,penetration:e.penetration,color:e.color,life:4});e.cd=e.rate}
+  }
+  for(const s of shots){
+   let x=s.x,z=s.z;s.x+=s.vx*dt;s.z+=s.vz*dt;s.life-=dt;
+   let hit=null;for(const e of enemies){if(e.dead)continue;let t=segmentTankHit(x,z,s.x,s.z,e,.07);if(t!==null&&(!hit||t<hit.t))hit={target:e,t}}
+   let wall=segmentObstacleHit(x,z,s.x,s.z,.06);
+   if(hit&&(wall===null||hit.t<wall)){let e=hit.target;resolveArmorHit(e,e.yaw,s,x,z,e.x,e.z);s.life=0;if(e.hp<=0){e.dead=true;score++}}
+   else if(wall!==null)s.life=0;
+  }
+  shots=shots.filter(s=>s.life>0);enemies=enemies.filter(e=>!e.dead);
+  for(const s of enemyShots){
+   let x=s.x,z=s.z;s.x+=s.vx*dt;s.z+=s.vz*dt;s.life-=dt;let hit=segmentTankHit(x,z,s.x,s.z,player,.07),wall=segmentObstacleHit(x,z,s.x,s.z,.06);
+   if(hit!==null&&(wall===null||hit<wall)){s.life=0;if(performance.now()>=player.invulnUntil){resolveArmorHit(player,player.bodyYaw,s,x,z,player.x,player.z);player.hitAt=performance.now()}if(player.hp<=0){player.hp=0;active=false;setCenterCursorMode(false);document.querySelector('#final').textContent=score;document.querySelector('#over').classList.remove('hide')}}
+   else if(wall!==null)s.life=0;
+  }
+  enemyShots=enemyShots.filter(s=>s.life>0);
+  if(!enemies.length){wave++;for(let i=0;i<Math.min(4+wave,10);i++)spawn()}
+  ui()
+ }
 function local(x,z,a,dx,dz){return{x:x+dx*Math.cos(a)-dz*Math.sin(a),z:z+dx*Math.sin(a)+dz*Math.cos(a)}}
 function tank(x,z,bodyYaw,turretYaw,color,size=1,gunPitch=0,modelType='medium'){
 const modelName=modelType==='guard'?'medium':modelType,asset=tankModelBuffers[modelName];if(asset){tankTextureMode=false;drawTankAsset(asset,'hull',model(x,0,z,size,size,size,bodyYaw),color);drawTankAsset(asset,'turret',model(x,asset.pivotY*size,z,size,size,size,turretYaw),color);let barrel=local(x,z,turretYaw,0,-asset.barrelOffset*size);drawTankAsset(asset,'barrel',modelGun(barrel.x,(asset.pivotY+asset.barrelPivotY)*size,barrel.z,size,size,size,turretYaw,gunPitch),color);return}tankTextureMode=true;let s=size,lift=.05+.07*s,part=(ang,dx,dy,dz,sx,sy,sz,col)=>{let q=local(x,z,ang,dx*s,dz*s);box(q.x,dy*s-lift,q.z,sx*s,sy*s,sz*s,col,ang)},round=(ang,dx,dy,dz,thick,radius,col)=>{let q=local(x,z,ang,dx*s,dz*s);cylinder(q.x,dy*s-lift,q.z,thick*s,radius*s,radius*s,col,ang)};
