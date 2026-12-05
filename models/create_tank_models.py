@@ -87,10 +87,14 @@ def make_empty(name, location, parent=None, display="PLAIN_AXES", size=.14):
     return obj
 
 
-def set_parent_world(obj, parent):
-    world = obj.matrix_world.copy()
+def set_parent_local(obj, parent, loc, rotation=(0, 0, 0)):
+    # Keep every mechanical part in the pivot's local coordinates. Creating at a
+    # world-space position and then preserving the matrix can leave the first
+    # object of a newly built tank with a stale dependency-graph transform.
     obj.parent = parent
-    obj.matrix_world = world
+    obj.matrix_parent_inverse = Matrix.Identity(4)
+    obj.location = loc
+    obj.rotation_euler = rotation
 
 
 def mark_game(obj, variant, role, mat):
@@ -119,55 +123,52 @@ def apply_bevel(obj, width=.018, segments=1):
     obj.select_set(False)
 
 
-def local_to_world(pivot, loc):
-    return pivot.matrix_world @ Vector(loc)
-
-
 def box(name, variant, role, pivot, loc, dims, mat, bevel=.018, rotation=(0, 0, 0)):
-    bpy.ops.mesh.primitive_cube_add(size=1, location=local_to_world(pivot, loc))
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 0))
     obj = bpy.context.object
     obj.name = name
     obj.dimensions = dims
     obj.rotation_euler = rotation
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
     apply_bevel(obj, bevel)
-    set_parent_world(obj, pivot)
+    set_parent_local(obj, pivot, loc, rotation)
     mark_game(obj, variant, role, mat)
     return obj
 
 
 def cylinder(name, variant, role, pivot, loc, radius, depth, mat, axis="Z", vertices=16, bevel=.007):
     rot = axis if not isinstance(axis, str) else ((0, math.pi / 2, 0) if axis == "X" else ((math.pi / 2, 0, 0) if axis == "Y" else (0, 0, 0)))
-    bpy.ops.mesh.primitive_cylinder_add(vertices=vertices, radius=radius, depth=depth, location=local_to_world(pivot, loc), rotation=rot)
+    bpy.ops.mesh.primitive_cylinder_add(vertices=vertices, radius=radius, depth=depth, location=(0, 0, 0), rotation=rot)
     obj = bpy.context.object
     obj.name = name
     apply_bevel(obj, bevel)
-    set_parent_world(obj, pivot)
+    set_parent_local(obj, pivot, loc, rot)
     mark_game(obj, variant, role, mat)
     return obj
 
 
 def cone(name, variant, role, pivot, loc, base_radius, tip_radius, depth, mat, vertices=16):
     # Blender's cone axis is local Z; rotated to point along the tank's forward (-Y).
+    rot = (math.pi / 2, 0, 0)
     bpy.ops.mesh.primitive_cone_add(vertices=vertices, radius1=base_radius, radius2=tip_radius,
-                                    depth=depth, location=local_to_world(pivot, loc),
-                                    rotation=(math.pi / 2, 0, 0))
+                                    depth=depth, location=(0, 0, 0),
+                                    rotation=rot)
     obj = bpy.context.object
     obj.name = name
     apply_bevel(obj, .006)
-    set_parent_world(obj, pivot)
+    set_parent_local(obj, pivot, loc, rot)
     mark_game(obj, variant, role, mat)
     return obj
 
 
 def torus(name, variant, role, pivot, loc, radius, tube, mat, rotation=(0, 0, 0)):
     bpy.ops.mesh.primitive_torus_add(major_segments=16, minor_segments=6,
-                                    location=local_to_world(pivot, loc),
+                                    location=(0, 0, 0),
                                     major_radius=radius, minor_radius=tube,
                                     rotation=rotation)
     obj = bpy.context.object
     obj.name = name
-    set_parent_world(obj, pivot)
+    set_parent_local(obj, pivot, loc, rotation)
     mark_game(obj, variant, role, mat)
     return obj
 

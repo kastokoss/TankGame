@@ -1,5 +1,5 @@
 {
-  "version": "1.0.7",
+  "version": "1.0.8",
   "files": [
     {
       "source": "index.html",
@@ -14,7 +14,7 @@
     {
       "source": "models/tank-model.js",
       "target": "tank-model.js",
-      "sha256": "4cdf87fdbdea0a3d169a87d4b387bf6bac468952a0beb84e3b63db4eb61bc269"
+      "sha256": "66e19bac8a285d595abe93ebd1aa8e01d628f5ac129da152b9ec41bbf4319b1d"
     }
   ]
 }
